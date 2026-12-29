@@ -23,6 +23,9 @@ parameters:
   - name: REPLICAS
     description: The number of replicas of deployments
     value: '2'
+  - name: MONGO_LOG_TTL_DAYS
+    description: Days to keep application logs in MongoDB before they expire (0 disables expiry)
+    value: '90'
 
 objects:
   - apiVersion: v1
@@ -149,6 +152,8 @@ objects:
                       name: ${APP_NAME}-mongo
                 - name: MONGO_REPLICA
                   value: rs0
+                - name: MONGO_LOG_TTL_DAYS
+                  value: ${MONGO_LOG_TTL_DAYS}
                 - name: CHES_HOST
                   valueFrom:
                     secretKeyRef:

@@ -3,6 +3,7 @@ import { app } from './server';
 import logger from './logger';
 import { dbClient } from './db';
 import keycloak from './keycloak';
+import { ensureLogTtlIndex } from './mongo-log-ttl';
 
 const port = Number(process.env.SERVER_PORT) || 8080;
 
@@ -46,6 +47,8 @@ process.on('SIGTERM', () => {
       logger.info(`Listening on port: ${port}`);
       logger.info(`APP ENV: ${process.env.APP_ENV}`);
     });
+    // Not awaited: never rejects and must not delay startup.
+    ensureLogTtlIndex();
   } catch (err) {
     logger.error('Failed to start server!', err);
     logger.info('shutting down server');

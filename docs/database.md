@@ -14,6 +14,12 @@ To tunnel into the databases, use `make db-postgres-tunnel`. In order to login t
 
 The database used is based off of the OCIO RocketChat configuration found [here](https://github.com/BCDevOps/platform-services/blob/master/apps/rocketchat/template-mongodb.yaml). This defines a stateful set object with a default of three replicas. Database credentials are stored in a secret (HCAP uses the secret name of `hcap-mongodb`). The template also defines a persistent volume claim with the storage class `netapp-file-standard`.
 
+#### Log retention (TTL)
+
+MongoDB only stores application logs (the `log` collection, written by `winston-mongodb`). Log documents expire automatically through a TTL index on `timestamp`. The retention is set by the `MONGO_LOG_TTL_DAYS` environment variable on the server (default `90` days, i.e. ~3 months; `0` disables the TTL; unset, blank or invalid values fall back to the default). In OpenShift it is exposed as the `MONGO_LOG_TTL_DAYS` parameter of [server.dc.yml](../openshift/server.dc.yml), e.g. `oc process -f openshift/server.dc.yml -p MONGO_LOG_TTL_DAYS=30 ...`.
+
+`winston-mongodb` only applies its `expireAfterSeconds` option when it creates the collection, so on startup the server also runs `ensureLogTtlIndex` ([mongo-log-ttl.ts](../server/mongo-log-ttl.ts)). It compares the existing `timestamp_1` index with the configured TTL and, if they differ, drops and recreates it (MongoDB 4.4 cannot convert a non-TTL index in place). The index change is replicated to all members of the replica set, so it only needs to run against the primary. Deleting expired documents frees space for reuse inside the data files but does not shrink the PVC; reclaiming disk requires `compact` or a resync of each member.
+
 ### Database Backups
 
 Backups are enabled by means of the [backup-container](https://github.com/BCDevOps/backup-container) project published by the OCIO LabOps team. This method of backing up data was recommended instead of the [backup template](https://github.com/BCDevOps/platform-services/blob/master/apps/rocketchat/template-mongodb-backup.yaml) found in the OCIO RocketChat project.
